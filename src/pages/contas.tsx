@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Eye, Facebook, Info, Instagram, Linkedin, Loader2, Plus, RefreshCw, Search, Unplug } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { ConnectionBadge } from "@/components/status-badge";
-import { AccountAvatar } from "@/components/account-picker";
+import { AccountAvatar, providerLabel } from "@/components/account-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -314,7 +314,9 @@ function AccountsPage() {
                 <AccountAvatar a={a} size={11} />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">@{a.username}</p>
-                  <p className="truncate text-xs text-muted-foreground">{a.name ?? "—"}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {a.name ?? "—"} · {providerLabel(a.auth_provider)}
+                  </p>
                 </div>
                 <div className="ml-auto">
                   <ConnectionBadge status={a.connection_status} />

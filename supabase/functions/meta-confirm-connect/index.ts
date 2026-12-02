@@ -2,7 +2,7 @@
 import { z } from "npm:zod@3";
 import { readBody, serve } from "../_shared/http.ts";
 import { requireUser } from "../_shared/supabase.ts";
-import { decideLink, loadPending, requireManager } from "../_shared/link-rules.ts";
+import { decideLink, loadPending, relevantLinks, requireManager } from "../_shared/link-rules.ts";
 import { GRAPH } from "../_shared/meta.ts";
 
 async function fetchPageToken(pageId: string, userToken: string): Promise<string | null> {
@@ -32,9 +32,13 @@ serve(async (req) => {
   for (const a of chosen) {
     const { data: existing } = await admin
       .from("instagram_accounts")
-      .select("id, workspace_id, client_id")
+      .select("id, workspace_id, client_id, auth_provider")
       .eq("instagram_user_id", a.instagram_user_id);
-    const d = decideLink(pending.workspace_id, pending.client_id, existing ?? []);
+    const d = decideLink(
+      pending.workspace_id,
+      pending.client_id,
+      relevantLinks(pending.workspace_id, pending.auth_provider, existing ?? []),
+    );
     if (d.action === "reject_other_workspace") {
       skipped.push(a.username);
       continue;

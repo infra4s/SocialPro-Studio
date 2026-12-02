@@ -2,7 +2,7 @@
 import { z } from "npm:zod@3";
 import { readBody, serve } from "../_shared/http.ts";
 import { requireUser } from "../_shared/supabase.ts";
-import { decideLink, loadPending, requireManager } from "../_shared/link-rules.ts";
+import { decideLink, loadPending, relevantLinks, requireManager } from "../_shared/link-rules.ts";
 
 serve(async (req) => {
   const { userId, supabase, admin } = await requireUser(req);
@@ -17,7 +17,7 @@ serve(async (req) => {
     admin.from("clients").select("name").eq("id", pending.client_id).maybeSingle(),
     admin
       .from("instagram_accounts")
-      .select("id, workspace_id, client_id, instagram_user_id, clients(name)")
+      .select("id, workspace_id, client_id, instagram_user_id, auth_provider, clients(name)")
       .in(
         "instagram_user_id",
         accs.map((a) => a.instagram_user_id),
@@ -29,6 +29,7 @@ serve(async (req) => {
     workspace_id: string;
     client_id: string | null;
     instagram_user_id: string;
+    auth_provider: string | null;
     clients: { name?: string } | null;
   };
   const rows = (existing ?? []) as unknown as Row[];
@@ -43,8 +44,9 @@ serve(async (req) => {
           workspace_id: e.workspace_id,
           client_id: e.client_id,
           clientName: e.clients?.name ?? null,
+          auth_provider: e.auth_provider,
         }));
-      const d = decideLink(pending.workspace_id, pending.client_id, ex);
+      const d = decideLink(pending.workspace_id, pending.client_id, relevantLinks(pending.workspace_id, pending.auth_provider, ex));
       const note =
         d.action === "refresh"
           ? "Já conectada a este cliente: a autorização será renovada."

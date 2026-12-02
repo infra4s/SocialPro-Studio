@@ -12,7 +12,11 @@ export type PickerAccount = {
   profile_picture: string | null;
   connection_status: string;
   clients?: { name: string } | null;
+  auth_provider?: string | null;
 };
+
+/** Rótulo do tipo de login: a mesma conta pode estar conectada pelos dois. */
+export const providerLabel = (p?: string | null) => (p === "facebook" ? "via Facebook" : "via Instagram");
 
 export function AccountAvatar({ a, size = 8 }: { a: Pick<PickerAccount, "username" | "profile_picture">; size?: number }) {
   const cls = size === 5 ? "h-5 w-5 text-[9px]" : size === 11 ? "h-11 w-11 text-sm" : "h-8 w-8 text-[11px]";
@@ -45,7 +49,9 @@ export function AccountPicker({
               <AccountAvatar a={selected} />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">@{selected.username}</span>
-                <span className="block truncate text-xs text-muted-foreground">{selected.clients?.name ?? "Sem cliente"}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {selected.clients?.name ?? "Sem cliente"} · {providerLabel(selected.auth_provider)}
+                </span>
               </span>
             </span>
           ) : (
@@ -63,7 +69,7 @@ export function AccountPicker({
               {accounts.map((a) => (
                 <CommandItem
                   key={a.id}
-                  value={`${a.username} ${a.name ?? ""} ${a.clients?.name ?? ""} ${a.id}`}
+                  value={`${a.username} ${a.name ?? ""} ${a.clients?.name ?? ""} ${providerLabel(a.auth_provider)} ${a.id}`}
                   disabled={a.connection_status !== "connected"}
                   onSelect={() => {
                     onChange(a.id);
@@ -74,7 +80,7 @@ export function AccountPicker({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm">@{a.username}</span>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {a.clients?.name ?? "Sem cliente"}
+                      {a.clients?.name ?? "Sem cliente"} · {providerLabel(a.auth_provider)}
                       {a.connection_status !== "connected" && " · desconectada"}
                     </span>
                   </span>

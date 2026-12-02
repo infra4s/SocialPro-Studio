@@ -61,7 +61,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-const APP_VERSION = "v1.17.4";
+const APP_VERSION = "v1.17.5";
 
 function VersionFooter() {
   return (

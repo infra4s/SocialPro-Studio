@@ -1,5 +1,19 @@
 // Regras de vínculo de uma conta IG autorizada a um cliente (função pura).
-export type ExistingLink = { id: string; workspace_id: string; client_id: string | null; clientName?: string | null };
+export type ExistingLink = {
+  id: string;
+  workspace_id: string;
+  client_id: string | null;
+  clientName?: string | null;
+  auth_provider?: string | null;
+};
+
+/**
+ * Cada tipo de login tem o seu próprio card na equipe: só renova o registro do mesmo login.
+ * Registros de outras equipes continuam valendo para a recusa, qualquer que seja o login.
+ */
+export function relevantLinks<T extends ExistingLink>(workspaceId: string, provider: string, existing: T[]): T[] {
+  return existing.filter((e) => e.workspace_id !== workspaceId || (e.auth_provider ?? "facebook") === provider);
+}
 
 export type LinkDecision =
   | { action: "insert" }
