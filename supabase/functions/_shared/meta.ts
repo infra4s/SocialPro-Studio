@@ -3,7 +3,11 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 export const GRAPH = "https://graph.facebook.com/v21.0";
 export const IG_GRAPH = "https://graph.instagram.com/v21.0";
-export const IG_SCOPES = ["instagram_business_basic", "instagram_business_content_publish"];
+export const IG_SCOPES = [
+  "instagram_business_basic",
+  "instagram_business_content_publish",
+  "instagram_business_manage_insights",
+];
 export const graphBase = (p: string | null | undefined) => (p === "instagram" ? IG_GRAPH : GRAPH);
 
 export const STATE_TTL_MS = 10 * 60_000;

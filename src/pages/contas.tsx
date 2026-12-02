@@ -47,6 +47,19 @@ const PLATFORMS: { id: string; name: string; icon: (p: { className?: string }) =
   { id: "tiktok", name: "TikTok", icon: (p) => <TikTokIcon {...p} />, available: false },
 ];
 
+function accountInsights(a: AccountRow) {
+  const i = (a.insights ?? {}) as { reach?: number; total_interactions?: number; accounts_engaged?: number; profile_views?: number };
+  const n = (v?: number | null) => (typeof v === "number" ? v.toLocaleString("pt-BR") : "—");
+  return {
+    has: a.followers_count != null || a.insights != null,
+    followers: n(a.followers_count),
+    reach: n(i.reach),
+    interactions: n(i.total_interactions),
+    engaged: n(i.accounts_engaged),
+    profileViews: n(i.profile_views),
+  };
+}
+
 function tokenStatus(a: AccountRow): { label: string; cls: string } {
   if (a.connection_status === "disconnected") return { label: "Sem token", cls: "text-muted-foreground" };
   if (a.connection_status === "expired") return { label: "Expirado", cls: "text-destructive" };
@@ -309,6 +322,16 @@ function AccountsPage() {
                 <dd className="text-right">{formatDate(a.connected_at)}</dd>
                 <dt className="text-muted-foreground">Última sincronização</dt>
                 <dd className="text-right">{a.last_sync_at ? formatDateTime(a.last_sync_at) : "—"}</dd>
+                {accountInsights(a).has && (
+                  <>
+                    <dt className="text-muted-foreground">Seguidores</dt>
+                    <dd className="text-right font-medium">{accountInsights(a).followers}</dd>
+                    <dt className="text-muted-foreground">Alcance (28 dias)</dt>
+                    <dd className="text-right font-medium">{accountInsights(a).reach}</dd>
+                    <dt className="text-muted-foreground">Interações (28 dias)</dt>
+                    <dd className="text-right font-medium">{accountInsights(a).interactions}</dd>
+                  </>
+                )}
               </dl>
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="outline" size="sm" onClick={() => setView(a)}>
@@ -520,6 +543,18 @@ function AccountsPage() {
                 <dd>{formatDateTime(view.connected_at)}</dd>
                 <dt className="text-muted-foreground">Última sincronização</dt>
                 <dd>{view.last_sync_at ? formatDateTime(view.last_sync_at) : "—"}</dd>
+                {accountInsights(view).has && (
+                  <>
+                    <dt className="text-muted-foreground">Seguidores</dt>
+                    <dd>{accountInsights(view).followers}</dd>
+                    <dt className="text-muted-foreground">Métricas (28 dias)</dt>
+                    <dd>
+                      Alcance {accountInsights(view).reach} · Contas engajadas {accountInsights(view).engaged} ·
+                      Interações {accountInsights(view).interactions} · Visitas ao perfil {accountInsights(view).profileViews}
+                      {view.insights_updated_at && ` (atualizado em ${formatDateTime(view.insights_updated_at)})`}
+                    </dd>
+                  </>
+                )}
                 <dt className="text-muted-foreground">Permissões</dt>
                 <dd className="flex flex-wrap gap-1">
                   {view.permissions.length

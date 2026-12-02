@@ -47,12 +47,14 @@ serve(async (req) => {
   }
 
   const r = await fetch(
-    `${isIg ? `${IG_GRAPH}/me` : `${GRAPH}/${acc.instagram_user_id}`}?fields=username,name,profile_picture_url&access_token=${token}`,
+    `${isIg ? `${IG_GRAPH}/me` : `${GRAPH}/${acc.instagram_user_id}`}?fields=username,name,profile_picture_url,followers_count,media_count&access_token=${token}`,
   );
   const prof = (await r.json()) as {
     username?: string;
     name?: string;
     profile_picture_url?: string;
+    followers_count?: number;
+    media_count?: number;
     error?: { code?: number; message?: string };
   };
   if (!r.ok || prof.error) {
@@ -70,8 +72,30 @@ serve(async (req) => {
     profile_picture: prof.profile_picture_url ?? null,
     connection_status: "connected",
     last_sync_at: new Date().toISOString(),
+    ...(typeof prof.followers_count === "number" ? { followers_count: prof.followers_count } : {}),
+    ...(typeof prof.media_count === "number" ? { media_count: prof.media_count } : {}),
   };
   if (igExpires) update.token_expires_at = igExpires;
+  if (isIg) {
+    // Métricas dos últimos 28 dias (instagram_business_manage_insights). Sem o escopo, só ignora.
+    const until = Math.floor(Date.now() / 1000);
+    const since = until - 28 * 86_400;
+    const ir = await fetch(
+      `${IG_GRAPH}/${acc.instagram_user_id}/insights?metric=reach,accounts_engaged,total_interactions,profile_views&period=day&metric_type=total_value&since=${since}&until=${until}&access_token=${token}`,
+    );
+    const ij = (await ir.json().catch(() => ({}))) as {
+      data?: Array<{ name: string; total_value?: { value?: number } }>;
+      error?: { message?: string };
+    };
+    if (ir.ok && ij.data) {
+      const insights: Record<string, number> = {};
+      for (const m of ij.data) if (typeof m.total_value?.value === "number") insights[m.name] = m.total_value.value;
+      update.insights = { period_days: 28, ...insights };
+      update.insights_updated_at = new Date().toISOString();
+    } else {
+      console.warn("[meta-sync] insights indisponíveis:", ij.error?.message ?? ir.status);
+    }
+  }
   if (!isIg) {
     try {
       const { appId, appSecret } = metaEnv();

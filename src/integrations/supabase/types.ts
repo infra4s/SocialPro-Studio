@@ -249,6 +249,10 @@ export type Database = {
           created_at: string
           facebook_page_id: string | null
           facebook_page_name: string | null
+          followers_count: number | null
+          insights: Json | null
+          insights_updated_at: string | null
+          media_count: number | null
           id: string
           instagram_user_id: string | null
           last_sync_at: string | null
@@ -268,6 +272,10 @@ export type Database = {
           created_at?: string
           facebook_page_id?: string | null
           facebook_page_name?: string | null
+          followers_count?: number | null
+          insights?: Json | null
+          insights_updated_at?: string | null
+          media_count?: number | null
           id?: string
           instagram_user_id?: string | null
           last_sync_at?: string | null
@@ -287,6 +295,10 @@ export type Database = {
           created_at?: string
           facebook_page_id?: string | null
           facebook_page_name?: string | null
+          followers_count?: number | null
+          insights?: Json | null
+          insights_updated_at?: string | null
+          media_count?: number | null
           id?: string
           instagram_user_id?: string | null
           last_sync_at?: string | null
