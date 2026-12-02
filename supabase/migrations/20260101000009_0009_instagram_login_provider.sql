@@ -1,0 +1,3 @@
+ALTER TABLE public.instagram_accounts ADD COLUMN IF NOT EXISTS auth_provider text NOT NULL DEFAULT 'facebook';
+ALTER TABLE public.meta_pending_connections ADD COLUMN IF NOT EXISTS auth_provider text NOT NULL DEFAULT 'facebook';
+COMMENT ON COLUMN public.instagram_accounts.auth_provider IS 'facebook = Instagram API with Facebook Login (legado, graph.facebook.com); instagram = Instagram API with Instagram Login (graph.instagram.com)';

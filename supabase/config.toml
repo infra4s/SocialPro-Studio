@@ -1,0 +1,49 @@
+project_id = "fndswqzuszjnhxknnpcr"
+
+# verify_jwt = false: as chaves novas (sb_publishable_*) não são JWT. Cada função valida
+# o usuário internamente (requireUser), o token público ou o CRON_SECRET.
+
+[functions.create-approval-link]
+verify_jwt = false
+
+[functions.decide-external]
+verify_jwt = false
+
+[functions.get-external-approval]
+verify_jwt = false
+
+[functions.get-invitation]
+verify_jwt = false
+
+[functions.instagram-oauth-callback]
+verify_jwt = false
+
+[functions.invite-member]
+verify_jwt = false
+
+[functions.meta-auth]
+verify_jwt = false
+
+[functions.meta-confirm-connect]
+verify_jwt = false
+
+[functions.meta-disconnect]
+verify_jwt = false
+
+[functions.meta-pending-list]
+verify_jwt = false
+
+[functions.meta-publish]
+verify_jwt = false
+
+[functions.meta-sync]
+verify_jwt = false
+
+[functions.process-scheduled-posts]
+verify_jwt = false
+
+[functions.request-access]
+verify_jwt = false
+
+[functions.search-places]
+verify_jwt = false

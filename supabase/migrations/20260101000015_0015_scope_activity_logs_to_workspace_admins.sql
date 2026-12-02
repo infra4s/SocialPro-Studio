@@ -1,0 +1,3 @@
+ALTER POLICY "Admins read logs" ON public.activity_logs TO authenticated USING (public.has_workspace_role(workspace_id, auth.uid(), 'admin'::public.member_role));
+COMMENT ON POLICY "Admins read logs" ON public.activity_logs IS 'Only active administrators of the log organization may read it; platform roles do not bypass organization isolation.';
+CREATE INDEX IF NOT EXISTS activity_logs_workspace_created_at_idx ON public.activity_logs (workspace_id, created_at DESC);

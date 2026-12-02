@@ -1,0 +1,100 @@
+// Chamadas às Supabase Edge Functions (substituem as antigas server functions do TanStack Start).
+import { supabase } from "@/integrations/supabase/client";
+
+/** Invoca uma Edge Function e lança Error com a mensagem { error } devolvida pela função. */
+export async function invokeEdge<T>(name: string, body: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(name, { body });
+  if (error) {
+    let message = error.message;
+    const ctx = (error as { context?: unknown }).context;
+    if (ctx instanceof Response) {
+      try {
+        const j = (await ctx.clone().json()) as { error?: string };
+        if (j?.error) message = j.error;
+      } catch {
+        /* corpo não-JSON: mantém a mensagem padrão */
+      }
+    }
+    throw new Error(message);
+  }
+  return data as T;
+}
+
+// ---------- Meta / Instagram ----------
+export type PlaceResult = { id: string; name: string; address?: string };
+
+export type PendingAccount = {
+  instagram_user_id: string;
+  username: string;
+  name: string | null;
+  profile_picture: string | null;
+  facebook_page_id: string | null;
+  facebook_page_name: string | null;
+  status: string;
+  note: string | null;
+};
+
+export const metaAuth = (body: { workspaceId: string; clientId: string; origin?: string }) =>
+  invokeEdge<{ url: string | null; error: string | null; redirectTo: string | null }>("meta-auth", body);
+
+export const metaDisconnect = (body: { accountId: string }) => invokeEdge<{ ok: boolean }>("meta-disconnect", body);
+
+export const metaSync = (body: { accountId: string }) =>
+  invokeEdge<{ ok: boolean; message: string }>("meta-sync", body);
+
+export const metaPublish = (body: { postId: string }) =>
+  invokeEdge<{ id: string; status: "published" | "failed"; message?: string }>("meta-publish", body);
+
+export const metaPendingList = (body: { nonce: string }) =>
+  invokeEdge<{ clientName: string | null; accounts: PendingAccount[] }>("meta-pending-list", body);
+
+export const metaConfirmConnect = (body: { nonce: string; igUserIds: string[] }) =>
+  invokeEdge<{ linked: number; skipped: string[] }>("meta-confirm-connect", body);
+
+export const searchPlaces = (body: { accountId: string; query: string }) =>
+  invokeEdge<{ places: PlaceResult[]; notice?: string }>("search-places", body);
+
+// ---------- Organização / convites / aprovação externa ----------
+export const inviteMember = (body: { email: string; role: "admin" | "editor" | "viewer" }) =>
+  invokeEdge<{ emailed: boolean; inviteUrl?: string }>("invite-member", body);
+
+export type InvitationInfo =
+  | { ok: false; reason: string }
+  | { ok: true; email: string; role: string; organization: string; accepted: boolean };
+
+export const getInvitation = (body: { token: string }) => invokeEdge<InvitationInfo>("get-invitation", body);
+
+export const createApprovalLink = (body: { clientId: string }) =>
+  invokeEdge<{ url: string }>("create-approval-link", body);
+
+export type ExternalPost = {
+  id: string;
+  caption: string | null;
+  hashtags: string | null;
+  postType: string;
+  scheduledAt: string | null;
+  timezone: string;
+  location: string | null;
+  facebook: boolean | null;
+  status: "pending" | "approved" | "changes_requested";
+  account: { username: string; name: string | null; picture: string | null };
+  media: Array<{ url: string | null; type: string }>;
+};
+
+export type ExternalApproval =
+  | { ok: false }
+  | { ok: true; clientName: string; logo: string | null; posts: ExternalPost[] };
+
+export const getExternalApproval = (body: { token: string }) =>
+  invokeEdge<ExternalApproval>("get-external-approval", body);
+
+export const decideExternal = (body: {
+  token: string;
+  postId: string;
+  decision: "approved" | "changes_requested";
+  comment?: string;
+}) => invokeEdge<{ ok: boolean }>("decide-external", body);
+
+// ---------- Acesso ----------
+export const requestAccess = () =>
+  invokeEdge<{ status: "approved"; isAdmin: boolean; suspended: boolean }>("request-access");
