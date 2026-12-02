@@ -103,7 +103,38 @@ Deno.serve(async (req) => {
       next = j.paging?.next ?? null;
     }
 
-    const accounts = pages
+    // Páginas do portfólio empresarial (acesso só pela empresa) não aparecem em me/accounts.
+    // As Páginas escolhidas na janela de autorização vêm em granular_scopes do token.
+    const known = new Set(pages.map((p) => p.id));
+    const dbg = await fetch(
+      `${GRAPH}/debug_token?input_token=${encodeURIComponent(userToken)}&access_token=${encodeURIComponent(`${env.appId}|${env.appSecret}`)}`,
+    );
+    const dj = (await dbg.json().catch(() => ({}))) as {
+      data?: { granular_scopes?: Array<{ scope: string; target_ids?: string[] }> };
+    };
+    const grantedPageIds = new Set<string>();
+    for (const g of dj.data?.granular_scopes ?? []) {
+      if (g.scope === "pages_show_list" || g.scope === "pages_read_engagement") {
+        for (const id of g.target_ids ?? []) if (!known.has(id)) grantedPageIds.add(id);
+      }
+    }
+    for (const id of [...grantedPageIds].slice(0, 100)) {
+      const r = await fetch(
+        `${GRAPH}/${id}?fields=id,name,instagram_business_account{id,username,name,profile_picture_url}&access_token=${encodeURIComponent(userToken)}`,
+      );
+      const p = (await r.json().catch(() => ({}))) as Page & { error?: { message?: string } };
+      if (r.ok && p.id) pages.push(p);
+      else console.warn(`[fb-callback] página ${id}:`, p.error?.message ?? r.status);
+    }
+
+    const accounts: Array<{
+      instagram_user_id: string;
+      username: string;
+      name: string | null;
+      profile_picture: string | null;
+      facebook_page_id: string | null;
+      facebook_page_name: string | null;
+    }> = pages
       .filter((p) => p.instagram_business_account?.id && p.instagram_business_account.username)
       .map((p) => ({
         instagram_user_id: String(p.instagram_business_account!.id),
@@ -113,7 +144,43 @@ Deno.serve(async (req) => {
         facebook_page_id: p.id,
         facebook_page_name: p.name ?? null,
       }));
-    if (!accounts.length) return fail("no_accounts", `${pages.length} página(s) sem Instagram profissional`);
+    // Contas do Instagram concedidas diretamente (sem Página na lista): lê cada uma pelo ID.
+    const igIds = new Set<string>();
+    for (const g of dj.data?.granular_scopes ?? []) {
+      if (g.scope === "instagram_basic") for (const id of g.target_ids ?? []) igIds.add(id);
+    }
+    for (const id of [...igIds].slice(0, 100)) {
+      if (accounts.some((a) => a.instagram_user_id === id)) continue;
+      const r = await fetch(
+        `${GRAPH}/${id}?fields=id,username,name,profile_picture_url&access_token=${encodeURIComponent(userToken)}`,
+      );
+      const ig = (await r.json().catch(() => ({}))) as {
+        id?: string;
+        username?: string;
+        name?: string;
+        profile_picture_url?: string;
+        error?: { message?: string };
+      };
+      if (!r.ok || !ig.id || !ig.username) {
+        console.warn(`[fb-callback] instagram ${id}:`, ig.error?.message ?? r.status);
+        continue;
+      }
+      accounts.push({
+        instagram_user_id: String(ig.id),
+        username: ig.username,
+        name: ig.name ?? null,
+        profile_picture: ig.profile_picture_url ?? null,
+        facebook_page_id: null,
+        facebook_page_name: null,
+      });
+    }
+
+    if (!accounts.length) {
+      return fail(
+        "no_accounts",
+        `${pages.length} página(s) sem Instagram profissional; granular=${JSON.stringify(dj.data?.granular_scopes ?? [])}`,
+      );
+    }
 
     const { error } = await admin.from("meta_pending_connections").insert({
       nonce: parsed.nonce,
