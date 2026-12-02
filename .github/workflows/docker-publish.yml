@@ -35,4 +35,4 @@ jobs:
             VITE_SUPABASE_PUBLISHABLE_KEY=${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_VD69B0tFrHsFwI7It2kqiQ_9h_xwywW' }}
 
       - name: Trigger Portainer Webhook
-        run: curl -X POST "${{ secrets.PORTAINER_WEBHOOK_URL }}"
+        run: curl -fsS -X POST --retry 5 --retry-delay 10 --retry-all-errors --max-time 30 "${{ secrets.PORTAINER_WEBHOOK_URL }}"
