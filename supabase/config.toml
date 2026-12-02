@@ -47,3 +47,6 @@ verify_jwt = false
 
 [functions.search-places]
 verify_jwt = false
+
+[functions.refresh-instagram-tokens]
+verify_jwt = false

@@ -18,3 +18,21 @@ select cron.schedule(
   );
   $$
 );
+
+-- Renovação diária dos tokens do Instagram Login (03:00 de Brasília = 06:00 UTC).
+-- Renova contas conectadas cujo token vence nos próximos 15 dias.
+select cron.schedule(
+  'refresh-instagram-tokens',
+  '0 6 * * *',
+  $$
+  select net.http_post(
+    url     := 'https://fndswqzuszjnhxknnpcr.supabase.co/functions/v1/refresh-instagram-tokens',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer <CRON_SECRET>'
+    ),
+    body    := '{}'::jsonb,
+    timeout_milliseconds := 140000
+  );
+  $$
+);

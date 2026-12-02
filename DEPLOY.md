@@ -126,10 +126,11 @@ on conflict do nothing;
 
 3. Entre de novo no app e crie a organização.
 
-## 8. Agendador (publicação automática a cada 5 min)
+## 8. Agendador (publicação a cada 5 min e renovação diária de tokens)
 
 1. Em **Database › Extensions**, ative `pg_cron` e `pg_net`.
 2. Abra `supabase/cron-process-scheduled-posts.sql`, troque `<CRON_SECRET>` pelo valor do passo 4 e rode no **SQL Editor**. Não salve o arquivo com o segredo.
+   O arquivo cria dois jobs: `process-scheduled-posts` (a cada 5 min) e `refresh-instagram-tokens` (todo dia às 06:00 UTC, renova os tokens do Instagram que vencem em até 15 dias).
 3. Para conferir: `select * from cron.job;`. Depois de alguns minutos, veja o resultado com `select * from cron.job_run_details order by start_time desc limit 5;`.
 
 ## 9. App da Meta (Instagram Login)
