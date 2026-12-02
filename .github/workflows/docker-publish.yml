@@ -33,3 +33,6 @@ jobs:
           build-args: |
             VITE_SUPABASE_URL=${{ secrets.VITE_SUPABASE_URL || 'https://fndswqzuszjnhxknnpcr.supabase.co' }}
             VITE_SUPABASE_PUBLISHABLE_KEY=${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_VD69B0tFrHsFwI7It2kqiQ_9h_xwywW' }}
+
+      - name: Trigger Portainer Webhook
+        run: curl -X POST "${{ secrets.PORTAINER_WEBHOOK_URL }}"
