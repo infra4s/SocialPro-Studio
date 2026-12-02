@@ -115,7 +115,8 @@ async function graphPost(base: string, path: string, params: Record<string, stri
   return json;
 }
 
-// Vídeos (Reels/Stories/itens de carrossel) precisam terminar o processamento antes do publish.
+// Todo container (foto ou vídeo) precisa estar FINISHED antes do media_publish;
+// sem isso a Meta responde "Media ID is not available".
 async function waitContainer(base: string, id: string, token: string) {
   for (let i = 0; i < 20; i++) {
     const r = await fetch(`${base}/${id}?fields=status_code&access_token=${token}`);
@@ -196,7 +197,7 @@ export async function publishPost(admin: SupabaseClient, postId: string) {
     const create = async (p: Record<string, string>, video: boolean) => {
       const { id } = await graphPost(base, `${ig}/media`, { ...p, access_token: token });
       if (!id) throw new Error("Falha ao criar o container de mídia.");
-      if (video) await waitContainer(base, id, token);
+      await waitContainer(base, id, token);
       return id;
     };
 
@@ -228,7 +229,17 @@ export async function publishPost(admin: SupabaseClient, postId: string) {
       containerId = await create(params, f.video);
     }
 
-    const published = await graphPost(base, `${ig}/media_publish`, { creation_id: containerId, access_token: token });
+    // Mesmo com o container FINISHED, a Meta às vezes ainda não liberou a mídia: tenta de novo.
+    let published: { id?: string } = {};
+    for (let attempt = 1; ; attempt++) {
+      try {
+        published = await graphPost(base, `${ig}/media_publish`, { creation_id: containerId, access_token: token });
+        break;
+      } catch (e) {
+        if (attempt >= 5 || !/Media ID is not available/i.test((e as Error).message)) throw e;
+        await new Promise((res) => setTimeout(res, 3000 * attempt));
+      }
+    }
     if (!published.id) throw new Error("Falha ao publicar no Instagram.");
 
     await admin
