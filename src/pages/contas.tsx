@@ -48,7 +48,7 @@ function TikTokIcon({ className }: { className?: string }) {
 
 const PLATFORMS: { id: string; name: string; icon: (p: { className?: string }) => ReactElement; available: boolean }[] = [
   { id: "instagram", name: "Instagram", icon: (p) => <Instagram {...p} />, available: true },
-  { id: "facebook", name: "Facebook", icon: (p) => <Facebook {...p} />, available: false },
+  { id: "facebook", name: "Facebook", icon: (p) => <Facebook {...p} />, available: true },
   { id: "linkedin", name: "LinkedIn", icon: (p) => <Linkedin {...p} />, available: false },
   { id: "tiktok", name: "TikTok", icon: (p) => <TikTokIcon {...p} />, available: false },
 ];
@@ -97,6 +97,7 @@ function AccountsPage() {
   const [clientFilter, setClientFilter] = useState("all");
   const [connectOpen, setConnectOpen] = useState(false);
   const [connectStep, setConnectStep] = useState<"platform" | "form">("platform");
+  const [provider, setProvider] = useState<Provider>("instagram");
   const [clientId, setClientId] = useState("");
   const [newClient, setNewClient] = useState("");
   const [view, setView] = useState<AccountRow | null>(null);
@@ -393,7 +394,11 @@ function AccountsPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {connectStep === "platform" ? "Conectar nova conta" : "Conectar nova conta do Instagram"}
+              {connectStep === "platform"
+                ? "Conectar nova conta"
+                : provider === "facebook"
+                  ? "Conectar Instagram pela Página do Facebook"
+                  : "Conectar nova conta do Instagram"}
             </DialogTitle>
           </DialogHeader>
           {connectStep === "platform" ? (
@@ -404,7 +409,10 @@ function AccountsPage() {
                     key={p.id}
                     type="button"
                     disabled={!p.available}
-                    onClick={() => setConnectStep("form")}
+                    onClick={() => {
+                      setProvider(p.id === "facebook" ? "facebook" : "instagram");
+                      setConnectStep("form");
+                    }}
                     className={`relative flex aspect-square flex-col items-center justify-center gap-3 overflow-hidden rounded-lg border border-border transition-colors ${
                       p.available
                         ? "cursor-pointer hover:border-primary/50 hover:bg-primary/5"
@@ -455,47 +463,11 @@ function AccountsPage() {
                 <Input value={newClient} onChange={(e) => setNewClient(e.target.value)} placeholder="Ex.: Empresa XYZ" />
               </div>
             )}
-            <div className="space-y-2">
-              <Label>Como autorizar</Label>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Button
-                  variant="outline"
-                  className="h-auto flex-col items-start gap-1 whitespace-normal p-3 text-left"
-                  disabled={connect.isPending}
-                  onClick={() => connect.mutate("instagram")}
-                >
-                  <span className="flex items-center gap-1.5 font-medium">
-                    {connect.isPending && connect.variables === "instagram" ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Instagram className="h-4 w-4" />
-                    )}
-                    Entrar com Instagram
-                  </span>
-                  <span className="text-xs font-normal text-muted-foreground">
-                    Login direto na conta profissional do Instagram.
-                  </span>
-                </Button>
-                <Button
-                  variant="outline"
-                  className="h-auto flex-col items-start gap-1 whitespace-normal p-3 text-left"
-                  disabled={connect.isPending}
-                  onClick={() => connect.mutate("facebook")}
-                >
-                  <span className="flex items-center gap-1.5 font-medium">
-                    {connect.isPending && connect.variables === "facebook" ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Facebook className="h-4 w-4" />
-                    )}
-                    Entrar com Facebook
-                  </span>
-                  <span className="text-xs font-normal text-muted-foreground">
-                    Para contas gerenciadas por uma Página no Meta Business Suite.
-                  </span>
-                </Button>
-              </div>
-            </div>
+            <p className="text-xs text-muted-foreground">
+              {provider === "facebook"
+                ? "Você entrará com o Facebook e escolherá as Páginas que gerencia. As contas profissionais do Instagram vinculadas a essas Páginas serão listadas para você escolher quais conectar."
+                : "Você será levado ao Instagram para autorizar o acesso à conta profissional do cliente."}
+            </p>
             <p className="text-xs text-muted-foreground">
               A autorização acontece diretamente na Meta. Nenhuma senha do Instagram ou do Facebook é solicitada ou
               armazenada pela plataforma.
@@ -507,6 +479,16 @@ function AccountsPage() {
             </Button>
             <Button variant="ghost" onClick={() => setConnectOpen(false)}>
               Cancelar
+            </Button>
+            <Button disabled={connect.isPending} onClick={() => connect.mutate(provider)}>
+              {connect.isPending ? (
+                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+              ) : provider === "facebook" ? (
+                <Facebook className="mr-1.5 h-4 w-4" />
+              ) : (
+                <Instagram className="mr-1.5 h-4 w-4" />
+              )}
+              {provider === "facebook" ? "Continuar com Facebook" : "Continuar com Instagram"}
             </Button>
           </DialogFooter>
             </>
