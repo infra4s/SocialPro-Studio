@@ -28,6 +28,8 @@ jobs:
           context: .
           push: true
           tags: ghcr.io/infra4s/socialpro-studio:latest
+          # Valores públicos (vão no bundle do navegador; o acesso é protegido por RLS).
+          # Secrets de mesmo nome, se existirem no repositório, têm prioridade.
           build-args: |
-            VITE_SUPABASE_URL=${{ secrets.VITE_SUPABASE_URL }}
-            VITE_SUPABASE_PUBLISHABLE_KEY=${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+            VITE_SUPABASE_URL=${{ secrets.VITE_SUPABASE_URL || 'https://fndswqzuszjnhxknnpcr.supabase.co' }}
+            VITE_SUPABASE_PUBLISHABLE_KEY=${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_VD69B0tFrHsFwI7It2kqiQ_9h_xwywW' }}
