@@ -13,8 +13,9 @@ services:
         - "traefik.http.routers.socialpro.rule=Host(`socialpro.4scale.com.br`)"
         - "traefik.http.routers.socialpro.entrypoints=websecure"
         - "traefik.http.routers.socialpro.tls=true"
-        - "traefik.http.routers.socialpro.tls.certresolver=letsencrypt"
+        - "traefik.http.routers.socialpro.tls.certresolver=letsencryptresolver"
         - "traefik.http.services.socialpro.loadbalancer.server.port=80"
+        - "traefik.http.routers.socialpro.priority=1"
 
 networks:
   4SNetwork:
