@@ -65,9 +65,7 @@ function AuthPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary font-bold text-primary-foreground">
-            4S
-          </div>
+          <img src="/logo.png" alt="" className="h-10 w-10 shrink-0" />
           <div>
             <h1 className="text-lg font-semibold">Bem-vindo ao 4Scale Social</h1>
             <p className="text-sm text-muted-foreground">Gerencie todas as contas em um só lugar</p>

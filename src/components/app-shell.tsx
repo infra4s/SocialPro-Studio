@@ -61,7 +61,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-const APP_VERSION = "v1.17.1";
+const APP_VERSION = "v1.17.2";
 
 function VersionFooter() {
   return (
@@ -74,9 +74,7 @@ function VersionFooter() {
 function Brand() {
   return (
     <div className="flex items-center gap-2 px-6 py-5">
-      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-        4S
-      </div>
+      <img src="/logo.png" alt="" className="h-8 w-8 shrink-0" />
       <div className="leading-tight">
         <p className="text-sm font-semibold">4Scale Social</p>
         <p className="text-[11px] text-muted-foreground">Gestão de Instagram</p>
