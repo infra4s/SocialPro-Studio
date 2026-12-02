@@ -7,6 +7,15 @@ services:
       replicas: 1
       restart_policy:
         condition: on-failure
+      # Sobe o container novo, espera ficar saudável e só então derruba o antigo.
+      update_config:
+        order: start-first
+        parallelism: 1
+        delay: 5s
+        monitor: 20s
+        failure_action: rollback
+      rollback_config:
+        order: start-first
       labels:
         - "traefik.enable=true"
         - "traefik.docker.network=4SNetwork"
