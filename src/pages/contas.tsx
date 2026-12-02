@@ -30,7 +30,13 @@ const RESULT: Record<string, ["success" | "error", string]> = {
   token_exchange: ["error", "O Instagram não confirmou a autorização (troca do código falhou)."],
   profile: ["error", "Não foi possível ler o perfil da conta autorizada."],
   save: ["error", "Autorizado, mas houve falha ao salvar a conexão. Tente novamente."],
+  fb_cancelled: ["error", "Conexão cancelada no Facebook."],
+  fb_error: ["error", "O Facebook recusou a autorização. Tente novamente."],
+  fb_token_exchange: ["error", "O Facebook não confirmou a autorização (troca do código falhou)."],
+  fb_pages: ["error", "Não foi possível listar as Páginas do Facebook autorizadas."],
 };
+
+type Provider = "instagram" | "facebook";
 
 function TikTokIcon({ className }: { className?: string }) {
   return (
@@ -162,11 +168,11 @@ function AccountsPage() {
       .sort((x, y) => (x.clients?.name ?? "~").localeCompare(y.clients?.name ?? "~") || x.username.localeCompare(y.username));
   }, [accounts, search, clientFilter]);
 
-  const startAuth = async (cid: string) => {
+  const startAuth = async (cid: string, provider: Provider) => {
     if (!ws) throw new Error("Workspace indisponível");
-    const res = await metaAuth({ workspaceId: ws.workspaceId, clientId: cid, origin: window.location.origin });
+    const res = await metaAuth({ workspaceId: ws.workspaceId, clientId: cid, origin: window.location.origin, provider });
     if (res.redirectTo) {
-      toast.info("A conexão com o Instagram só continua no endereço oficial. Redirecionando…");
+      toast.info("A conexão com a Meta só continua no endereço oficial. Redirecionando…");
       const target = res.redirectTo;
       setTimeout(() => window.location.assign(target), 1500);
       return;
@@ -179,7 +185,7 @@ function AccountsPage() {
   };
 
   const connect = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (provider: Provider) => {
       if (!ws) throw new Error("Workspace indisponível");
       let cid = clientId;
       if (cid === "new" || !cid) {
@@ -193,7 +199,7 @@ function AccountsPage() {
         if (error) throw error;
         cid = data.id;
       }
-      await startAuth(cid);
+      await startAuth(cid, provider);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -205,7 +211,7 @@ function AccountsPage() {
         setConnectOpen(true);
         return;
       }
-      await startAuth(a.client_id);
+      await startAuth(a.client_id, a.auth_provider === "facebook" ? "facebook" : "instagram");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -449,9 +455,50 @@ function AccountsPage() {
                 <Input value={newClient} onChange={(e) => setNewClient(e.target.value)} placeholder="Ex.: Empresa XYZ" />
               </div>
             )}
+            <div className="space-y-2">
+              <Label>Como autorizar</Label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Button
+                  variant="outline"
+                  className="h-auto flex-col items-start gap-1 whitespace-normal p-3 text-left"
+                  disabled={connect.isPending}
+                  onClick={() => connect.mutate("instagram")}
+                >
+                  <span className="flex items-center gap-1.5 font-medium">
+                    {connect.isPending && connect.variables === "instagram" ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Instagram className="h-4 w-4" />
+                    )}
+                    Entrar com Instagram
+                  </span>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    Login direto na conta profissional do Instagram.
+                  </span>
+                </Button>
+                <Button
+                  variant="outline"
+                  className="h-auto flex-col items-start gap-1 whitespace-normal p-3 text-left"
+                  disabled={connect.isPending}
+                  onClick={() => connect.mutate("facebook")}
+                >
+                  <span className="flex items-center gap-1.5 font-medium">
+                    {connect.isPending && connect.variables === "facebook" ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Facebook className="h-4 w-4" />
+                    )}
+                    Entrar com Facebook
+                  </span>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    Para contas gerenciadas por uma Página no Meta Business Suite.
+                  </span>
+                </Button>
+              </div>
+            </div>
             <p className="text-xs text-muted-foreground">
-              Você será levado ao Instagram para autorizar o acesso à conta profissional do cliente. A autorização
-              acontece diretamente na Meta e nenhuma senha do Instagram é solicitada ou armazenada pela plataforma.
+              A autorização acontece diretamente na Meta. Nenhuma senha do Instagram ou do Facebook é solicitada ou
+              armazenada pela plataforma.
             </p>
           </div>
           <DialogFooter>
@@ -460,10 +507,6 @@ function AccountsPage() {
             </Button>
             <Button variant="ghost" onClick={() => setConnectOpen(false)}>
               Cancelar
-            </Button>
-            <Button disabled={connect.isPending} onClick={() => connect.mutate()}>
-              {connect.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Instagram className="mr-1.5 h-4 w-4" />}
-              Continuar com a Meta
             </Button>
           </DialogFooter>
             </>
@@ -537,6 +580,8 @@ function AccountsPage() {
                   {tokenStatus(view).label}
                   {view.token_expires_at && ` · até ${formatDate(view.token_expires_at)}`}
                 </dd>
+                <dt className="text-muted-foreground">Conectada por</dt>
+                <dd>{view.auth_provider === "facebook" ? "Login do Facebook" : "Login do Instagram"}</dd>
                 <dt className="text-muted-foreground">Página do Facebook</dt>
                 <dd>{view.facebook_page_name ?? "—"}</dd>
                 <dt className="text-muted-foreground">Conectada em</dt>

@@ -3,6 +3,13 @@ import { z } from "npm:zod@3";
 import { readBody, serve } from "../_shared/http.ts";
 import { requireUser } from "../_shared/supabase.ts";
 import { decideLink, loadPending, requireManager } from "../_shared/link-rules.ts";
+import { GRAPH } from "../_shared/meta.ts";
+
+async function fetchPageToken(pageId: string, userToken: string): Promise<string | null> {
+  const r = await fetch(`${GRAPH}/${pageId}?fields=access_token&access_token=${encodeURIComponent(userToken)}`);
+  const j = (await r.json().catch(() => ({}))) as { access_token?: string };
+  return r.ok && j.access_token ? j.access_token : null;
+}
 
 const Input = z.object({ nonce: z.string().min(10).max(100), igUserIds: z.array(z.string().max(64)).max(100) });
 
@@ -44,6 +51,16 @@ serve(async (req) => {
       permissions: pending.permissions,
       last_sync_at: nowIso,
     };
+    // Login do Facebook: publica com o token da Página (derivado do token longo, não expira).
+    let accessToken = pending.user_token;
+    let pageToken: string | null = null;
+    if (pending.auth_provider === "facebook" && a.facebook_page_id) {
+      pageToken = await fetchPageToken(a.facebook_page_id, pending.user_token);
+      if (pageToken) {
+        accessToken = pageToken;
+        row.token_expires_at = null;
+      }
+    }
     let accountId: string | null = null;
     if (d.action === "insert") {
       const { data: ins } = await admin
@@ -66,8 +83,8 @@ serve(async (req) => {
     if (!accountId) continue;
     await admin.from("instagram_account_secrets").upsert({
       account_id: accountId,
-      access_token: pending.user_token,
-      facebook_page_token: null,
+      access_token: accessToken,
+      facebook_page_token: pageToken,
       updated_at: nowIso,
     });
     linked++;

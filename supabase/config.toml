@@ -15,6 +15,9 @@ verify_jwt = false
 [functions.get-invitation]
 verify_jwt = false
 
+[functions.facebook-oauth-callback]
+verify_jwt = false
+
 [functions.instagram-oauth-callback]
 verify_jwt = false
 

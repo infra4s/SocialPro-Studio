@@ -25,12 +25,49 @@ export function igEnv() {
   return { appId, appSecret, redirectUri };
 }
 
-/** Legado: contas conectadas pelo Login do Facebook. */
+/** Credenciais do app da Meta para contas conectadas pelo Login do Facebook. */
 export function metaEnv() {
   const appId = Deno.env.get("META_APP_ID");
   const appSecret = Deno.env.get("META_APP_SECRET");
   if (!appId || !appSecret) throw new Error("META_APP_ID/META_APP_SECRET não configurados.");
   return { appId, appSecret };
+}
+
+// Instagram API com Login do Facebook: a conta do Instagram é gerenciada por uma Página.
+export const FB_SCOPES = [
+  "public_profile",
+  "pages_show_list",
+  "pages_read_engagement",
+  "instagram_basic",
+  "instagram_content_publish",
+];
+
+export function fbEnv() {
+  let base: ReturnType<typeof metaEnv>;
+  try {
+    base = metaEnv();
+  } catch {
+    throw new Error("Login do Facebook não configurado: cadastre META_APP_ID e META_APP_SECRET.");
+  }
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  const redirectUri =
+    Deno.env.get("META_FB_REDIRECT_URI") ?? `${supabaseUrl.replace(/\/$/, "")}/functions/v1/facebook-oauth-callback`;
+  // Login do Facebook para Empresas usa uma configuração (config_id) no lugar de scope.
+  const configId = Deno.env.get("META_LOGIN_CONFIG_ID") || null;
+  return { ...base, redirectUri, configId };
+}
+
+/** URL oficial do diálogo de Login do Facebook. */
+export function buildFbAuthorizeUrl(env: ReturnType<typeof fbEnv>, state: string) {
+  const url = new URL("https://www.facebook.com/v21.0/dialog/oauth");
+  url.searchParams.set("client_id", env.appId);
+  url.searchParams.set("redirect_uri", env.redirectUri);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set("state", state);
+  if (env.configId) url.searchParams.set("config_id", env.configId);
+  else url.searchParams.set("scope", FB_SCOPES.join(","));
+  url.searchParams.set("auth_type", "rerequest");
+  return url.toString();
 }
 
 /** URL oficial de autorização do Instagram Login. force_reauth impede uso silencioso da sessão do navegador. */

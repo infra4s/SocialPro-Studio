@@ -1,14 +1,23 @@
-// meta-auth: gera a URL de autorização do Instagram Login para um cliente do workspace.
+// meta-auth: gera a URL de autorização (Login do Instagram ou do Facebook) para um cliente do workspace.
 import { z } from "npm:zod@3";
 import { readBody, serve } from "../_shared/http.ts";
 import { requireUser } from "../_shared/supabase.ts";
 import { appUrl } from "../_shared/tokens.ts";
-import { buildIgAuthorizeUrl, igEnv, newNonce, signState, STATE_TTL_MS } from "../_shared/meta.ts";
+import {
+  buildFbAuthorizeUrl,
+  buildIgAuthorizeUrl,
+  fbEnv,
+  igEnv,
+  newNonce,
+  signState,
+  STATE_TTL_MS,
+} from "../_shared/meta.ts";
 
 const Input = z.object({
   workspaceId: z.string().uuid(),
   clientId: z.string().uuid(),
   origin: z.string().url().optional(),
+  provider: z.enum(["instagram", "facebook"]).default("instagram"),
 });
 
 serve(async (req) => {
@@ -31,9 +40,18 @@ serve(async (req) => {
     .maybeSingle();
   if (!client) throw new Error("Cliente não encontrado neste workspace.");
 
-  let env: ReturnType<typeof igEnv>;
+  let build: (state: string) => string;
+  let secret: string;
   try {
-    env = igEnv();
+    if (data.provider === "facebook") {
+      const env = fbEnv();
+      secret = env.appSecret;
+      build = (state) => buildFbAuthorizeUrl(env, state);
+    } else {
+      const env = igEnv();
+      secret = env.appSecret;
+      build = (state) => buildIgAuthorizeUrl(env.appId, env.redirectUri, state);
+    }
   } catch (e) {
     return { url: null, error: (e as Error).message, redirectTo: null };
   }
@@ -55,6 +73,5 @@ serve(async (req) => {
   });
   if (stErr) return { url: null, error: "Não foi possível iniciar a conexão.", redirectTo: null };
 
-  const url = buildIgAuthorizeUrl(env.appId, env.redirectUri, await signState(nonce, env.appSecret));
-  return { url, error: null, redirectTo: null };
+  return { url: build(await signState(nonce, secret)), error: null, redirectTo: null };
 });

@@ -34,7 +34,12 @@ export type PendingAccount = {
   note: string | null;
 };
 
-export const metaAuth = (body: { workspaceId: string; clientId: string; origin?: string }) =>
+export const metaAuth = (body: {
+  workspaceId: string;
+  clientId: string;
+  origin?: string;
+  provider?: "instagram" | "facebook";
+}) =>
   invokeEdge<{ url: string | null; error: string | null; redirectTo: string | null }>("meta-auth", body);
 
 export const metaDisconnect = (body: { accountId: string }) => invokeEdge<{ ok: boolean }>("meta-disconnect", body);
