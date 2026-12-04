@@ -40,15 +40,42 @@ export const metaAuth = (body: {
   origin?: string;
   provider?: "instagram" | "facebook";
 }) =>
-  invokeEdge<{ url: string | null; error: string | null; redirectTo: string | null }>("meta-auth", body);
+  invokeEdge<{ url: string | null; error: string | null; redirectTo: string | null }>(
+    "meta-auth",
+    body,
+  );
 
-export const metaDisconnect = (body: { accountId: string }) => invokeEdge<{ ok: boolean }>("meta-disconnect", body);
+export const metaDisconnect = (body: { accountId: string }) =>
+  invokeEdge<{ ok: boolean }>("meta-disconnect", body);
+
+export const metaDeleteAccount = (body: { accountId: string }) =>
+  invokeEdge<{ ok: boolean; unscheduled: number }>("meta-delete-account", body);
 
 export const metaSync = (body: { accountId: string }) =>
   invokeEdge<{ ok: boolean; message: string }>("meta-sync", body);
 
+export type InsightsPeriod = {
+  followers: {
+    total: number | null;
+    /** Total no último registro diário até o fim do período e do período anterior. */
+    atEnd: number | null;
+    atPrevEnd: number | null;
+    gained: number | null;
+    prevGained: number | null;
+  };
+  reach: { value: number | null; prev: number | null };
+  interactions: { value: number | null; prev: number | null };
+  range: { since: string; until: string; prevSince: string; prevUntil: string };
+};
+
+export const metaInsights = (body: { accountId: string; start: string; end: string }) =>
+  invokeEdge<InsightsPeriod>("meta-insights", body);
+
 export const metaPublish = (body: { postId: string }) =>
-  invokeEdge<{ id: string; status: "published" | "failed"; message?: string }>("meta-publish", body);
+  invokeEdge<{ id: string; status: "published" | "failed"; message?: string }>(
+    "meta-publish",
+    body,
+  );
 
 export const metaPendingList = (body: { nonce: string }) =>
   invokeEdge<{ clientName: string | null; accounts: PendingAccount[] }>("meta-pending-list", body);
@@ -67,7 +94,8 @@ export type InvitationInfo =
   | { ok: false; reason: string }
   | { ok: true; email: string; role: string; organization: string; accepted: boolean };
 
-export const getInvitation = (body: { token: string }) => invokeEdge<InvitationInfo>("get-invitation", body);
+export const getInvitation = (body: { token: string }) =>
+  invokeEdge<InvitationInfo>("get-invitation", body);
 
 export const createApprovalLink = (body: { clientId: string }) =>
   invokeEdge<{ url: string }>("create-approval-link", body);
@@ -87,8 +115,7 @@ export type ExternalPost = {
 };
 
 export type ExternalApproval =
-  | { ok: false }
-  | { ok: true; clientName: string; logo: string | null; posts: ExternalPost[] };
+  { ok: false } | { ok: true; clientName: string; logo: string | null; posts: ExternalPost[] };
 
 export const getExternalApproval = (body: { token: string }) =>
   invokeEdge<ExternalApproval>("get-external-approval", body);

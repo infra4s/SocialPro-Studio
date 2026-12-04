@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState, type ReactElement } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Eye, Facebook, Info, Instagram, Linkedin, Loader2, Plus, RefreshCw, Search, Unplug } from "lucide-react";
+import { Eye, Facebook, Info, Instagram, Linkedin, Loader2, MoreVertical, Plus, RefreshCw, Search, Trash2, Unplug, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { ConnectionBadge } from "@/components/status-badge";
 import { AccountAvatar, providerLabel } from "@/components/account-picker";
@@ -9,12 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { useAccounts, useClients, type AccountRow } from "@/hooks/use-posts";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { clearPendingNonce, readPendingNonce } from "@/lib/meta-return";
-import { createApprovalLink, metaAuth, metaConfirmConnect, metaDisconnect, metaPendingList, metaSync } from "@/lib/api";
+import { createApprovalLink, metaAuth, metaConfirmConnect, metaDeleteAccount, metaDisconnect, metaPendingList, metaSync } from "@/lib/api";
 
 
 const RESULT: Record<string, ["success" | "error", string]> = {
@@ -53,19 +55,6 @@ const PLATFORMS: { id: string; name: string; icon: (p: { className?: string }) =
   { id: "tiktok", name: "TikTok", icon: (p) => <TikTokIcon {...p} />, available: false },
 ];
 
-function accountInsights(a: AccountRow) {
-  const i = (a.insights ?? {}) as { reach?: number; total_interactions?: number; accounts_engaged?: number; profile_views?: number };
-  const n = (v?: number | null) => (typeof v === "number" ? v.toLocaleString("pt-BR") : "—");
-  return {
-    has: a.followers_count != null || a.insights != null,
-    followers: n(a.followers_count),
-    reach: n(i.reach),
-    interactions: n(i.total_interactions),
-    engaged: n(i.accounts_engaged),
-    profileViews: n(i.profile_views),
-  };
-}
-
 function tokenStatus(a: AccountRow): { label: string; cls: string } {
   if (a.connection_status === "disconnected") return { label: "Sem token", cls: "text-muted-foreground" };
   if (a.connection_status === "expired") return { label: "Expirado", cls: "text-destructive" };
@@ -75,6 +64,23 @@ function tokenStatus(a: AccountRow): { label: string; cls: string } {
     if (days < 7) return { label: `Expira em ${Math.ceil(days)} dia(s)`, cls: "text-warning" };
   }
   return { label: "Ativo", cls: "text-success" };
+}
+
+/** Tipo da conta para o filtro: hoje vem do login usado na conexão (Instagram ou Facebook). */
+const accountType = (a: AccountRow) => (a.auth_provider === "facebook" ? "facebook" : "instagram");
+
+/** Selo do card: conexão + validade do token num só indicador. */
+function cardStatus(a: AccountRow): { label: string; cls: string; dot: string; live: boolean } {
+  const tk = tokenStatus(a);
+  if (a.connection_status === "connected" && tk.label !== "Expirado") {
+    if (tk.label === "Ativo") return { label: "Conectado", cls: "border-success/30 bg-success/10 text-success", dot: "bg-success", live: true };
+    return { label: tk.label, cls: "border-warning/30 bg-warning/10 text-warning", dot: "bg-warning", live: true };
+  }
+  if (a.connection_status === "expired" || (a.connection_status === "connected" && tk.label === "Expirado"))
+    return { label: "Token expirado", cls: "border-warning/30 bg-warning/10 text-warning", dot: "bg-warning", live: false };
+  if (a.connection_status === "error")
+    return { label: "Erro", cls: "border-destructive/30 bg-destructive/10 text-destructive", dot: "bg-destructive", live: false };
+  return { label: "Desconectado", cls: "border-border bg-secondary text-muted-foreground", dot: "bg-muted-foreground", live: false };
 }
 
 function AccountsPage() {
@@ -95,6 +101,7 @@ function AccountsPage() {
   }
   const [search, setSearch] = useState("");
   const [clientFilter, setClientFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState("all");
   const [connectOpen, setConnectOpen] = useState(false);
   const [connectStep, setConnectStep] = useState<"platform" | "form">("platform");
   const [provider, setProvider] = useState<Provider>("instagram");
@@ -164,10 +171,17 @@ function AccountsPage() {
       .filter(
         (a) =>
           (clientFilter === "all" || a.client_id === clientFilter) &&
+          (typeFilter === "all" || accountType(a) === typeFilter) &&
           (!q || [a.username, a.name ?? "", a.clients?.name ?? ""].some((v) => v.toLowerCase().includes(q))),
       )
       .sort((x, y) => (x.clients?.name ?? "~").localeCompare(y.clients?.name ?? "~") || x.username.localeCompare(y.username));
-  }, [accounts, search, clientFilter]);
+  }, [accounts, search, clientFilter, typeFilter]);
+
+  const typeCounts = useMemo(() => {
+    const c: Record<string, number> = {};
+    for (const a of accounts) c[accountType(a)] = (c[accountType(a)] ?? 0) + 1;
+    return c;
+  }, [accounts]);
 
   const startAuth = async (cid: string, provider: Provider) => {
     if (!ws) throw new Error("Workspace indisponível");
@@ -226,6 +240,33 @@ function AccountsPage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const [deleting, setDeleting] = useState<AccountRow | null>(null);
+  const deletingScheduled = useQuery({
+    queryKey: ["account-scheduled", deleting?.id],
+    enabled: !!deleting,
+    queryFn: async () => {
+      const { count } = await supabase
+        .from("posts")
+        .select("id", { count: "exact", head: true })
+        .eq("instagram_account_id", deleting!.id)
+        .eq("status", "scheduled");
+      return count ?? 0;
+    },
+  });
+  const removeAccount = useMutation({
+    mutationFn: (id: string) => metaDeleteAccount({ accountId: id }),
+    onSuccess: (r) => {
+      queryClient.invalidateQueries({ queryKey: ["accounts"] });
+      queryClient.invalidateQueries({ queryKey: ["posts"] });
+      setDeleting(null);
+      toast.success(
+        "Conta excluída e acesso revogado",
+        r.unscheduled ? { description: `${r.unscheduled} agendamento(s) voltaram para rascunho.` } : undefined,
+      );
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   const disconnect = useMutation({
     mutationFn: (id: string) => metaDisconnect({ accountId: id }),
     onSuccess: () => {
@@ -266,34 +307,82 @@ function AccountsPage() {
         <h2 className="text-sm font-semibold">
           Equipe {ws?.workspaceName ?? ""} · Contas conectadas <span className="text-muted-foreground">({accounts.length})</span>
         </h2>
-        <div className="flex flex-wrap gap-2">
-          <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar conta ou cliente..."
-              className="w-64 pl-8"
-            />
-          </div>
-          <select
-            value={clientFilter}
-            onChange={(e) => setClientFilter(e.target.value)}
-            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+        {(search || clientFilter !== "all" || typeFilter !== "all") && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 text-xs text-muted-foreground"
+            onClick={() => {
+              setSearch("");
+              setClientFilter("all");
+              setTypeFilter("all");
+            }}
           >
-            <option value="all">Todos os clientes</option>
-            {clients.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+            <X className="mr-1 h-3.5 w-3.5" /> Limpar filtros
+          </Button>
+        )}
+      </div>
+
+      <div className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-2 lg:flex-nowrap lg:rounded-full">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Tipo de conta">
+          {/* Só aparecem os tipos com ao menos uma conta (e o filtro ativo, para poder desmarcá-lo). */}
+          {[
+            { id: "all", name: "Todas", icon: null as null | ((p: { className?: string }) => ReactElement) },
+            ...PLATFORMS.filter((p) => (typeCounts[p.id] ?? 0) > 0 || typeFilter === p.id),
+          ].map((p) => {
+            const active = typeFilter === p.id;
+            const count = p.id === "all" ? accounts.length : (typeCounts[p.id] ?? 0);
+            return (
+              <button
+                key={p.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setTypeFilter(p.id)}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
+                  active
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-secondary/40 text-foreground hover:bg-secondary"
+                }`}
+              >
+                {p.icon && <p.icon className="h-3.5 w-3.5" />}
+                {p.name}
+                <span className={`rounded-full px-1.5 text-[10px] ${active ? "bg-primary-foreground/15" : "bg-background/60 text-muted-foreground"}`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
+        <span className="hidden h-6 w-px bg-border lg:block" />
+        <div className="relative min-w-48 flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar conta ou cliente..."
+            className="h-8 rounded-full border-transparent bg-secondary/40 pl-9 shadow-none"
+          />
+        </div>
+        <span className="hidden h-6 w-px bg-border lg:block" />
+        <select
+          value={clientFilter}
+          onChange={(e) => setClientFilter(e.target.value)}
+          aria-label="Cliente"
+          className="h-8 max-w-56 rounded-full border border-transparent bg-secondary/40 px-3 text-sm"
+        >
+          <option value="all">Todos os clientes</option>
+          {clients.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {filtered.map((a, i) => {
-          const tk = tokenStatus(a);
+          const st = cardStatus(a);
+          const live = st.live;
           const newGroup = i === 0 || filtered[i - 1]!.client_id !== a.client_id;
           return (
             <Fragment key={a.id}>
@@ -309,72 +398,106 @@ function AccountsPage() {
                 )}
               </div>
             )}
-            <div className="panel flex flex-col gap-3 p-4">
-              <div className="flex items-center gap-3">
-                <AccountAvatar a={a} size={11} />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">@{a.username}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {a.name ?? "—"} · {providerLabel(a.auth_provider)}
-                  </p>
+            <div className="flex flex-col gap-4 rounded-[14px] border border-border bg-card p-5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="relative shrink-0" title={providerLabel(a.auth_provider)}>
+                    {a.profile_picture ? (
+                      <img src={a.profile_picture} alt="" className="h-[42px] w-[42px] rounded-[10px] border border-border object-cover" />
+                    ) : (
+                      <span className="flex h-[42px] w-[42px] items-center justify-center rounded-[10px] border border-border bg-secondary text-sm font-semibold uppercase">
+                        {a.username.slice(0, 2)}
+                      </span>
+                    )}
+                    <span className="absolute -bottom-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-[5px] border-[1.5px] border-border bg-background text-foreground">
+                      {a.auth_provider === "facebook" ? <Facebook className="h-2.5 w-2.5" /> : <Instagram className="h-2.5 w-2.5" />}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-[15px] font-semibold leading-tight">@{a.username}</p>
+                    <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">{a.name ?? "—"}</p>
+                  </div>
                 </div>
-                <div className="ml-auto">
-                  <ConnectionBadge status={a.connection_status} />
-                </div>
-              </div>
-              <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-                <dt className="text-muted-foreground">Cliente</dt>
-                <dd className="truncate text-right font-medium">{a.clients?.name ?? "—"}</dd>
-                <dt className="text-muted-foreground">Token</dt>
-                <dd className={`text-right font-medium ${tk.cls}`}>{tk.label}</dd>
-                <dt className="text-muted-foreground">Conectada em</dt>
-                <dd className="text-right">{formatDate(a.connected_at)}</dd>
-                <dt className="text-muted-foreground">Última sincronização</dt>
-                <dd className="text-right">{a.last_sync_at ? formatDateTime(a.last_sync_at) : "—"}</dd>
-                {accountInsights(a).has && (
-                  <>
-                    <dt className="text-muted-foreground">Seguidores</dt>
-                    <dd className="text-right font-medium">{accountInsights(a).followers}</dd>
-                    <dt className="text-muted-foreground">Alcance (28 dias)</dt>
-                    <dd className="text-right font-medium">{accountInsights(a).reach}</dd>
-                    <dt className="text-muted-foreground">Interações (28 dias)</dt>
-                    <dd className="text-right font-medium">{accountInsights(a).interactions}</dd>
-                  </>
-                )}
-              </dl>
-              <div className="grid grid-cols-2 gap-2">
-                <Button variant="outline" size="sm" onClick={() => setView(a)}>
-                  <Eye className="mr-1.5 h-3.5 w-3.5" /> Visualizar
-                </Button>
-                {canShareLink && <>
-                <Button variant="outline" size="sm" disabled={reconnect.isPending} onClick={() => reconnect.mutate(a)}>
-                  <Instagram className="mr-1.5 h-3.5 w-3.5" /> Reconectar
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={refresh.isPending || a.connection_status === "disconnected"}
-                  onClick={() => refresh.mutate(a.id)}
-                >
-                  {refresh.isPending && refresh.variables === a.id ? (
-                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] font-medium ${st.cls}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
+                    {st.label}
+                  </span>
+                  {canShareLink && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="icon" className="h-[30px] w-[30px] bg-transparent text-muted-foreground" aria-label="Mais ações">
+                          <MoreVertical className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-44">
+                        {live ? (
+                          <DropdownMenuItem disabled={reconnect.isPending} onSelect={() => reconnect.mutate(a)}>
+                            <Instagram className="h-3.5 w-3.5" /> Reconectar
+                          </DropdownMenuItem>
+                        ) : (
+                          <DropdownMenuItem disabled>
+                            <RefreshCw className="h-3.5 w-3.5" /> Atualizar (offline)
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuItem
+                          disabled={disconnect.isPending || a.connection_status === "disconnected"}
+                          onSelect={() => {
+                            if (confirm(`Desconectar @${a.username}?`)) disconnect.mutate(a.id);
+                          }}
+                        >
+                          <Unplug className="h-3.5 w-3.5" /> Desconectar
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          className="text-destructive focus:bg-destructive/15 focus:text-destructive"
+                          onSelect={() => setDeleting(a)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Excluir conta
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   )}
-                  Atualizar
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={disconnect.isPending || a.connection_status === "disconnected"}
-                  onClick={() => {
-                    if (confirm(`Desconectar @${a.username}?`)) disconnect.mutate(a.id);
-                  }}
-                >
-                  <Unplug className="mr-1.5 h-3.5 w-3.5" /> Desconectar
-                </Button>
-                </>}
+                </div>
               </div>
+              <div className="grid grid-cols-[1fr_1.35fr] gap-3 rounded-[10px] border border-border bg-secondary/40 px-3.5 py-3">
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[11.5px] text-muted-foreground">Conectada em</span>
+                  <span className="text-[13px] font-medium">{formatDate(a.connected_at)}</span>
+                </div>
+                <div className="flex flex-col gap-0.5 border-l border-border pl-3">
+                  <span className="text-[11.5px] text-muted-foreground">Última sincronização</span>
+                  <span className="text-[13px] font-medium">{a.last_sync_at ? formatDateTime(a.last_sync_at) : "—"}</span>
+                </div>
+              </div>
+              {!canShareLink ? (
+                <Button variant="outline" className="h-[38px] font-semibold" onClick={() => setView(a)}>
+                  <Eye className="mr-2 h-[15px] w-[15px]" /> Visualizar
+                </Button>
+              ) : live ? (
+                <div className="grid grid-cols-[1fr_1.25fr] gap-2.5">
+                  <Button variant="outline" className="h-[38px] font-semibold" disabled={refresh.isPending} onClick={() => refresh.mutate(a.id)}>
+                    {refresh.isPending && refresh.variables === a.id ? (
+                      <Loader2 className="mr-2 h-[15px] w-[15px] animate-spin" />
+                    ) : (
+                      <RefreshCw className="mr-2 h-[15px] w-[15px]" />
+                    )}
+                    Atualizar
+                  </Button>
+                  <Button className="h-[38px] font-semibold" onClick={() => setView(a)}>
+                    <Eye className="mr-2 h-[15px] w-[15px]" /> Visualizar
+                  </Button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-[1fr_1.25fr] gap-2.5">
+                  <Button variant="outline" className="h-[38px] font-semibold" onClick={() => setView(a)}>
+                    <Eye className="mr-2 h-[15px] w-[15px]" /> Visualizar
+                  </Button>
+                  <Button className="h-[38px] font-semibold" disabled={reconnect.isPending} onClick={() => reconnect.mutate(a)}>
+                    <Instagram className="mr-2 h-[15px] w-[15px]" /> Reconectar
+                  </Button>
+                </div>
+              )}
             </div>
             </Fragment>
           );
@@ -541,6 +664,49 @@ function AccountsPage() {
         </DialogContent>
       </Dialog>
 
+      <AlertDialog open={!!deleting} onOpenChange={(o) => !o && !removeAccount.isPending && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir @{deleting?.username}?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2 text-sm text-muted-foreground">
+                <p>
+                  A conexão será removida e o acesso guardado será revogado: a plataforma deixa de publicar e de ler
+                  dados desta conta. Esta ação não pode ser desfeita; para usar a conta de novo, será preciso conectá-la
+                  outra vez.
+                </p>
+                {!!deletingScheduled.data && (
+                  <p className="font-medium text-warning">
+                    {deletingScheduled.data} post(s) agendado(s) para esta conta voltarão para rascunho.
+                  </p>
+                )}
+                <p>Posts já publicados continuam no histórico, sem a conta vinculada.</p>
+                <p className="text-xs">
+                  Para remover a autorização também na Meta, o dono da conta pode excluir o app em{" "}
+                  {deleting?.auth_provider === "facebook"
+                    ? "Facebook › Configurações › Integrações comerciais."
+                    : "Instagram › Configurações › Apps e sites."}
+                </p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={removeAccount.isPending}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={removeAccount.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                if (deleting) removeAccount.mutate(deleting.id);
+              }}
+            >
+              {removeAccount.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+              Excluir conta
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <Dialog open={!!view} onOpenChange={(o) => !o && setView(null)}>
         <DialogContent>
           {view && (
@@ -572,18 +738,6 @@ function AccountsPage() {
                 <dd>{formatDateTime(view.connected_at)}</dd>
                 <dt className="text-muted-foreground">Última sincronização</dt>
                 <dd>{view.last_sync_at ? formatDateTime(view.last_sync_at) : "—"}</dd>
-                {accountInsights(view).has && (
-                  <>
-                    <dt className="text-muted-foreground">Seguidores</dt>
-                    <dd>{accountInsights(view).followers}</dd>
-                    <dt className="text-muted-foreground">Métricas (28 dias)</dt>
-                    <dd>
-                      Alcance {accountInsights(view).reach} · Contas engajadas {accountInsights(view).engaged} ·
-                      Interações {accountInsights(view).interactions} · Visitas ao perfil {accountInsights(view).profileViews}
-                      {view.insights_updated_at && ` (atualizado em ${formatDateTime(view.insights_updated_at)})`}
-                    </dd>
-                  </>
-                )}
                 <dt className="text-muted-foreground">Permissões</dt>
                 <dd className="flex flex-wrap gap-1">
                   {view.permissions.length

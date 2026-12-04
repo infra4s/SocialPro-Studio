@@ -16,6 +16,8 @@ import CalendarPage from "@/pages/calendario";
 import PostsPage from "@/pages/publicacoes";
 import LibraryPage from "@/pages/biblioteca";
 import AccountsPage from "@/pages/contas";
+import ClientsPage from "@/pages/clientes";
+import AnalyticsPage from "@/pages/analytics";
 import TeamPage from "@/pages/equipe";
 import SettingsPage from "@/pages/configuracoes";
 import ApprovalsPage from "@/pages/aprovacoes";
@@ -107,6 +109,8 @@ export default function App() {
             <Route path="/calendario" element={<Page title={T("Calendário editorial")}><CalendarPage /></Page>} />
             <Route path="/publicacoes" element={<Page title={T("Publicações")}><PostsPage /></Page>} />
             <Route path="/biblioteca" element={<Page title={T("Biblioteca de mídia")}><LibraryPage /></Page>} />
+            <Route path="/clientes" element={<Page title={T("Clientes")}><ClientsPage /></Page>} />
+            <Route path="/analytics" element={<Page title={T("Analytics")}><AnalyticsPage /></Page>} />
             <Route path="/contas" element={<Page title={T("Contas do Instagram")}><AccountsPage /></Page>} />
             <Route path="/equipe" element={<Page title={T("Equipe")}><TeamPage /></Page>} />
             <Route path="/configuracoes" element={<Page title={T("Configurações")}><SettingsPage /></Page>} />

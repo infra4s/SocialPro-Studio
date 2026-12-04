@@ -4,6 +4,7 @@ import { readBody, serve } from "../_shared/http.ts";
 import { requireUser } from "../_shared/supabase.ts";
 import { requireManager } from "../_shared/link-rules.ts";
 import { GRAPH, IG_GRAPH, metaEnv } from "../_shared/meta.ts";
+import { recordFollowers } from "../_shared/followers.ts";
 
 serve(async (req) => {
   const { userId, supabase, admin } = await requireUser(req);
@@ -76,6 +77,7 @@ serve(async (req) => {
     ...(typeof prof.media_count === "number" ? { media_count: prof.media_count } : {}),
   };
   if (igExpires) update.token_expires_at = igExpires;
+  if (typeof prof.followers_count === "number") await recordFollowers(admin, acc.id, prof.followers_count);
   if (isIg) {
     // Métricas dos últimos 28 dias (instagram_business_manage_insights). Sem o escopo, só ignora.
     const until = Math.floor(Date.now() / 1000);

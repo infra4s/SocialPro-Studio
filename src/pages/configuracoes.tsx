@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,9 @@ function SettingsPage() {
   const [timezone, setTimezone] = useState("America/Sao_Paulo");
   const [password, setPassword] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
+  // A aba fica na URL (?tab=profile): o perfil do menu lateral abre direto na aba Perfil.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get("tab") ?? "profile";
 
   useEffect(() => {
     if (!ws) return;
@@ -59,7 +63,7 @@ function SettingsPage() {
 
   return (
     <AppShell title="Configurações">
-      <Tabs defaultValue="profile" className="max-w-2xl">
+      <Tabs value={tab} onValueChange={(v) => setSearchParams({ tab: v }, { replace: true })} className="max-w-2xl">
         <TabsList>
           <TabsTrigger value="profile">Perfil</TabsTrigger>
           <TabsTrigger value="workspace">Workspace</TabsTrigger>

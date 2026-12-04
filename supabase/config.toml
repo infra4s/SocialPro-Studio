@@ -53,3 +53,12 @@ verify_jwt = false
 
 [functions.refresh-instagram-tokens]
 verify_jwt = false
+
+[functions.meta-insights]
+verify_jwt = false
+
+[functions.snapshot-followers]
+verify_jwt = false
+
+[functions.meta-delete-account]
+verify_jwt = false
