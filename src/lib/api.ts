@@ -130,3 +130,32 @@ export const decideExternal = (body: {
 // ---------- Acesso ----------
 export const requestAccess = () =>
   invokeEdge<{ status: "approved"; isAdmin: boolean; suspended: boolean }>("request-access");
+
+export type GoogleCalendarStatus = {
+  configured: boolean;
+  redirectUri: string | null;
+  connection: {
+    google_email: string | null;
+    calendar_name: string | null;
+    status: "connected" | "error";
+    last_error: string | null;
+    last_sync_at: string | null;
+    connected_at: string;
+    events: number;
+  } | null;
+};
+
+export const googleAuth = (body: { workspaceId: string; origin?: string }) =>
+  invokeEdge<{ url: string | null; error: string | null; redirectTo: string | null }>("google-auth", body);
+
+export const googleCalendarStatus = (body: { workspaceId: string }) =>
+  invokeEdge<GoogleCalendarStatus>("google-calendar", { ...body, action: "status" });
+
+export const googleCalendarSync = (body: { workspaceId: string }) =>
+  invokeEdge<{ ok: boolean; error?: string; created?: number; updated?: number; deleted?: number; failed?: number }>(
+    "google-calendar",
+    { ...body, action: "sync" },
+  );
+
+export const googleCalendarDisconnect = (body: { workspaceId: string }) =>
+  invokeEdge<{ ok: boolean }>("google-calendar", { ...body, action: "disconnect" });

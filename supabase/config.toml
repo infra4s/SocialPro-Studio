@@ -62,3 +62,24 @@ verify_jwt = false
 
 [functions.meta-delete-account]
 verify_jwt = false
+
+[functions.meta-webhook]
+verify_jwt = false
+
+[functions.meta-deauthorize]
+verify_jwt = false
+
+[functions.meta-data-deletion]
+verify_jwt = false
+
+[functions.google-auth]
+verify_jwt = false
+
+[functions.google-oauth-callback]
+verify_jwt = false
+
+[functions.google-calendar]
+verify_jwt = false
+
+[functions.google-calendar-sync]
+verify_jwt = false

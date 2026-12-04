@@ -65,7 +65,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
-const APP_VERSION = "v1.17.6";
+const APP_VERSION = "v1.17.7";
 
 /** Rodapé do menu lateral: versão, perfil (leva à aba Perfil das Configurações) e Sair como último item. */
 function SidebarFooter({ signOut, onNavigate }: { signOut: () => void; onNavigate?: () => void }) {

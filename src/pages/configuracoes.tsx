@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { TIMEZONES } from "@/lib/format";
 import { NotificationPreferences } from "@/components/notification-preferences";
+import { IntegrationsSettings } from "@/components/integrations-settings";
 
 
 function SettingsPage() {
@@ -24,7 +25,10 @@ function SettingsPage() {
   const [currentPassword, setCurrentPassword] = useState("");
   // A aba fica na URL (?tab=profile): o perfil do menu lateral abre direto na aba Perfil.
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = searchParams.get("tab") ?? "profile";
+  // Integrações é só para administradores; outro papel que abrir ?tab=integrations cai no Perfil.
+  const isAdmin = ws?.role === "admin";
+  const requestedTab = searchParams.get("tab") ?? "profile";
+  const tab = requestedTab === "integrations" && !isAdmin ? "profile" : requestedTab;
 
   useEffect(() => {
     if (!ws) return;
@@ -63,12 +67,12 @@ function SettingsPage() {
 
   return (
     <AppShell title="Configurações">
-      <Tabs value={tab} onValueChange={(v) => setSearchParams({ tab: v }, { replace: true })} className="max-w-2xl">
+      <Tabs value={tab} onValueChange={(v) => setSearchParams({ tab: v }, { replace: true })} className={tab === "integrations" ? "max-w-5xl" : "max-w-2xl"}>
         <TabsList>
           <TabsTrigger value="profile">Perfil</TabsTrigger>
           <TabsTrigger value="workspace">Workspace</TabsTrigger>
           <TabsTrigger value="notifications">Notificações</TabsTrigger>
-          <TabsTrigger value="integrations">Integrações</TabsTrigger>
+          {isAdmin && <TabsTrigger value="integrations">Integrações</TabsTrigger>}
           <TabsTrigger value="security">Segurança</TabsTrigger>
         </TabsList>
 
@@ -111,23 +115,11 @@ function SettingsPage() {
           <NotificationPreferences />
         </TabsContent>
 
-        <TabsContent value="integrations" className="panel mt-4 space-y-3 p-5 text-sm">
-          <p className="font-medium">Instagram Login (API do Instagram)</p>
-          <p className="text-muted-foreground">
-            Para conectar contas e publicar automaticamente, o backend precisa de:
-          </p>
-          <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-            <li>INSTAGRAM_APP_ID (tela "API setup with Instagram login")</li>
-            <li>INSTAGRAM_APP_SECRET</li>
-            <li>META_REDIRECT_URI (endpoint /api/public/meta/callback)</li>
-          </ul>
-          <p className="text-muted-foreground">
-            META_APP_ID e META_APP_SECRET são usados apenas por contas antigas conectadas pelo login do Facebook.
-          </p>
-          <p className="text-muted-foreground">
-            Os tokens ficam armazenados apenas no backend e nunca são expostos no navegador.
-          </p>
-        </TabsContent>
+        {isAdmin && (
+          <TabsContent value="integrations" className="mt-4">
+            <IntegrationsSettings />
+          </TabsContent>
+        )}
 
         <TabsContent value="security" className="panel mt-4 space-y-4 p-5">
           <div className="space-y-1.5">
